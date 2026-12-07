@@ -9,6 +9,10 @@ coverage/
 **/obj/
 *.user
 
+# Visual Studio
+.vs/
+*.suo
+
 # Entorno y logs
 .env
 *.log

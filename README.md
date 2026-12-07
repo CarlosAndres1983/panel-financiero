@@ -21,6 +21,8 @@ Monitor de propuestas de inversión full stack, con datos 100% ficticios. Sirve 
 
 > ¿Quieres entender cómo está armada y cómo depurarla? Lee [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md): mapa de capas, el viaje de una petición y cómo poner breakpoints en API, navegador y SQL. Y si vas a clonar el proyecto para estudiarlo, [`docs/PASO-A-PASO.md`](docs/PASO-A-PASO.md) te lleva de la mano: levantarlo tú mismo y recorrer el flujo con breakpoints, salto por salto.
 
+> **¿Preparando una prueba técnica de VB.NET/WinForms?** En [`vbnet-torpedo/`](vbnet-torpedo/README.md) hay una solución compilable e independiente con CRUD, `DataGridView` nativo, combos, validaciones, stored procedures y una chuleta de repaso. Es material de estudio, no forma parte del Panel Financiero.
+
 ## Stack
 
 | Capa | Tecnologia |
@@ -56,6 +58,11 @@ panel-financiero/
     src/app/layout/          Sidebar y layout general
     src/app/features/        Dashboard, bandeja de propuestas y operaciones
     src/app/shared/          Pipes y badge de estado
+  vbnet-torpedo/
+    TorpedoVbNet.sln         Solución VB.NET WinForms .NET Framework 4.8
+    TorpedoVbNet/            CRUD con DataGridView nativo, combos y validaciones
+    sql/                     Esquema, datos y stored procedures de práctica
+    docs/                    Chuleta y preguntas de entrevista
   docker-compose.yml         SQL Server + carga de datos (opcional)
   .github/workflows/ci.yml   Build y pruebas en cada push
   docs/
