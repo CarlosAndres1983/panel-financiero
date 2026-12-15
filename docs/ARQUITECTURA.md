@@ -1,10 +1,10 @@
 # Arquitectura y depuración de Panel Financiero
 
-Documento para entender **cómo está armada la app y cómo recorrerla con el depurador**. Está escrito para quien viene de aplicaciones de escritorio (VB6 / VB.NET con formularios, módulos de datos y SQL Server) y también sirve como guía de entrada para quien revisa este repositorio.
+Documento técnico del proyecto: cómo está estructurada la aplicación, cuál es el recorrido de una petición y cómo depurarla capa por capa.
 
-## 1. El mapa general: tres programas, no uno
+## 1. El mapa general: tres procesos
 
-En VB.NET tenías un solo `.exe` con formularios, un módulo de acceso a datos y una conexión a SQL Server. Aquí eso se separó en **tres programas** que se hablan entre sí:
+La aplicación se separa en **tres procesos** que se comunican entre sí:
 
 ```mermaid
 flowchart LR
@@ -14,15 +14,15 @@ flowchart LR
 
 | Proceso | Qué es | Cómo se ejecuta | Puerto |
 | --- | --- | --- | --- |
-| **Web (Angular)** | El "formulario". Corre **dentro del navegador** | `npm start` (solo desarrollo) | 4200 |
-| **API (.NET)** | La "lógica de negocio + acceso a datos". Corre en el servidor | `dotnet run` | 5080 |
+| **Web (Angular)** | Interfaz de usuario; se ejecuta en el navegador | `npm start` (solo desarrollo) | 4200 |
+| **API (.NET)** | Lógica de negocio y acceso a datos | `dotnet run` | 5080 |
 | **Base de datos** | Tablas, vistas, índices, transacciones | Servicio de Windows (o contenedor Docker) | instancia `.\SQLEXPRESS` |
 
-Consecuencias prácticas (lo que más cuesta si vienes del escritorio):
+Implicancias de diseño:
 
-- No hay variables compartidas entre "formularios": cada pantalla guarda su propio estado (signals) y lo que comparte vive en servicios.
-- La comunicación es **asíncrona**: una consulta no bloquea la pantalla; la tabla se rellena cuando llega la respuesta.
-- El "exe" que corre en el navegador y el que corre en el servidor son **procesos distintos**: se depuran con herramientas distintas (Chrome DevTools vs. depurador de VS Code).
+- Cada pantalla mantiene su propio estado (signals); lo compartido vive en servicios.
+- La comunicación es **asíncrona**: una consulta no bloquea la interfaz; la tabla se actualiza cuando llega la respuesta.
+- El código del navegador y el del servidor son **procesos distintos**: se depuran con herramientas distintas (DevTools vs. depurador de .NET).
 
 ## 2. Arquitectura por capas (y qué archivo vive en cada una)
 
@@ -48,11 +48,11 @@ flowchart TD
 
 ### Mapa de archivos por feature (caso "Operaciones")
 
-| Capa | Archivo | Rol (equivalente VB.NET) |
+| Capa | Archivo | Rol |
 | --- | --- | --- |
 | SQL | `sql/001_esquema.sql` → `vwOperacionDetalle` | Vista con los joins ya hechos |
-| Contrato C# | `Features/Operaciones/OperacionDto.cs` | Recordset tipado / DTO |
-| Endpoint | `Features/Operaciones/OperacionesEndpoints.cs` | Stored procedure con validaciones |
+| Contrato C# | `Features/Operaciones/OperacionDto.cs` | DTO de salida |
+| Endpoint | `Features/Operaciones/OperacionesEndpoints.cs` | Endpoint con validaciones y consulta |
 | Registro | `Program.cs` (`app.MapOperacionesEndpoints()`) | Punto de arranque |
 | Modelo TS | `core/models/operacion.model.ts` | Clase que refleja el DTO |
 | Servicio | `core/services/operacion.service.ts` | Módulo de datos del formulario |
@@ -86,7 +86,7 @@ Tomemos "Consultar" en la pestaña Operaciones:
 2. `F5` y elige la configuración **API Panel (.NET)** (`launch.json` ya está preparado).
 3. Breakpoints recomendados:
    - Primera línea de `BuscarAsync` → inspecciona `fechaDesde`, `tipo`, `pagina`.
-   - Justo antes de `QueryMultipleAsync` → pásale el mouse a `sql` y `parametros`: ves **la consulta exacta** que irá a SQL (equivalente a depurar tu Command de ADO.NET).
+   - Justo antes de `QueryMultipleAsync` → inspecciona `sql` y `parametros`: la consulta exacta que se enviará a SQL.
    - Dentro de `ResolverAsync` (Propuestas) → sigue la transacción paso a paso.
 4. Desde la web, presiona "Consultar": el breakpoint se detiene.
 
@@ -126,23 +126,9 @@ EXEC sp_executesql N'
 | Columna vacía en la tabla | Alias SQL ≠ nombre en DTO/modelo | `OperacionDto` vs vista |
 | 409 al aprobar propuesta | Ya estaba resuelta (correcto) | Tabla `AuditoriaPropuesta` |
 
-La guía completa de ejercicios para romper y arreglar está en [`APRENDER.md`](APRENDER.md).
+La verificación funcional y los comandos de build están en el [README](../README.md).
 
-## 5. Equivalencias rápidas VB.NET → esta app
-
-| VB.NET | Aquí |
-| --- | --- |
-| `Form_Load` | `ngOnInit()` |
-| `TextBox` / `ComboBox` / `DataGridView` | `<input>` / `<select>` / `<table>` |
-| `Button_Click` | `(click)="metodo()"` |
-| `Recordset` | Interfaz TS + signal (`datos()`) |
-| `ADODB.Connection` | `DbConnectionFactory` + Dapper |
-| Stored procedure | Endpoint + SQL parametrizado |
-| `MsgBox` | Toast (`NotificacionService`) |
-| `On Error GoTo` | try/catch + `ProblemDetails` + interceptor |
-| `Refresh` del form | `signal.set(...)` re-dibuja |
-
-## 6. Correr el proyecto tú mismo
+## 5. Puesta en marcha
 
 **Camino principal (Windows + SQL Server Express), 3 comandos:**
 
@@ -163,7 +149,7 @@ docker compose up -d        # SQL Server 2022 + esquema + datos, todo automátic
 
 y la API arranca apuntando al contenedor con `ConnectionStrings__Panel` (ver README). Este camino es para quien no usa Windows; la depuración con breakpoints se hace en el camino principal.
 
-## 7. Orden de lectura recomendado (5 archivos, 20 minutos)
+## 6. Orden de lectura recomendado (5 archivos, 20 minutos)
 
 1. Este documento (arquitectura y flujo).
 2. `Program.cs` — 60 líneas: ves cómo se arma todo.

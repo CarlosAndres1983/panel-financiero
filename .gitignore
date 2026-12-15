@@ -28,3 +28,6 @@ coverage/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Notas y practicas locales (no se publican)
+notas-locales/
